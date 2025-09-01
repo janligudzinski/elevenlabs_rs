@@ -98,7 +98,6 @@ pub struct CreateTranscriptBody {
     prefer_video: Option<bool>,
 }
 
-
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct FormatCommonOptions {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -403,9 +402,81 @@ impl TryFrom<CreateTranscriptBody> for RequestBody {
 }
 
 #[derive(Debug, Clone)]
-pub enum TranscriptFileType<'a> {
-    Audio(&'a str),
-    Video(&'a str),
+pub enum TranscriptFileType {
+    Audio(AudioFormat),
+    Video(VideoFormat),
+}
+
+#[derive(Debug, Clone)]
+pub enum AudioFormat {
+    Aac,
+    XAiff,
+    Ogg,
+    Mpeg,
+    Wav,
+    Webm,
+    Flac,
+    XM4a,
+    Opus,
+    Mp4,
+}
+impl AudioFormat {
+    pub fn mime_type(&self) -> String {
+        match self {
+            Self::Aac => AAC,
+            Self::XAiff => X_AIFF,
+            Self::Ogg => OGG,
+            Self::Mpeg => MPEG,
+            Self::Wav => WAV,
+            Self::Webm => WEBM,
+            Self::Flac => FLAC,
+            Self::XM4a => X_M4A,
+            Self::Opus => OPUS,
+            Self::Mp4 => MP4,
+        }
+        .to_string()
+    }
+}
+impl Into<TranscriptFileType> for AudioFormat {
+    fn into(self) -> TranscriptFileType {
+        TranscriptFileType::Audio(self)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum VideoFormat {
+    Mp4,
+    Mpeg,
+    Webm,
+    XMsVideo,
+    XMatroska,
+    Quicktime,
+    XMsWmv,
+    XFlv,
+    ThreeGpp,
+}
+
+impl Into<TranscriptFileType> for VideoFormat {
+    fn into(self) -> TranscriptFileType {
+        TranscriptFileType::Video(self)
+    }
+}
+
+impl VideoFormat {
+    pub fn mime_type(&self) -> String {
+        match self {
+            Self::Mp4 => MP4,
+            Self::XMsVideo => X_MSVIDEO,
+            Self::XMatroska => X_MATROSKA,
+            Self::Quicktime => QUICKTIME,
+            Self::XMsWmv => X_MS_WMV,
+            Self::XFlv => X_FLV,
+            Self::ThreeGpp => THREEGPP,
+            Self::Webm => WEBM,
+            Self::Mpeg => MPEG,
+        }
+        .to_string()
+    }
 }
 
 const AAC: &str = "aac";
@@ -425,46 +496,46 @@ const X_MS_WMV: &str = "x-ms-wmv";
 const X_FLV: &str = "x-flv";
 const THREEGPP: &str = "3gpp";
 
-impl<'a> TranscriptFileType<'a> {
+impl TranscriptFileType {
     pub fn mime_type(self) -> String {
         match self {
-            Self::Audio(s) => format!("audio/{}", s),
-            Self::Video(s) => format!("video/{}", s),
+            Self::Audio(s) => format!("audio/{}", s.mime_type()),
+            Self::Video(s) => format!("video/{}", s.mime_type()),
         }
     }
-    pub fn from_extension(ext: &str, prefer_video: bool) -> Result<TranscriptFileType<'a>> {
+    pub fn from_extension(ext: &str, prefer_video: bool) -> Result<TranscriptFileType> {
         match ext.to_lowercase().as_str() {
-            "aac" => Ok(Self::Audio(AAC)),
-            "aif" | "aiff" => Ok(Self::Audio(X_AIFF)),
-            "ogg" | "oga" | "spx" => Ok(Self::Audio(OGG)),
-            "mp3" | "m2a" | "m3a" | "mp2" | "mp2a" | "mpga" => Ok(Self::Audio(MPEG)),
-            "opus" => Ok(Self::Audio(OPUS)),
-            "wav" | "wave" => Ok(Self::Audio(WAV)),
-            "flac" => Ok(Self::Audio(FLAC)),
-            "m4a" => Ok(Self::Audio(X_M4A)),
+            "aac" => Ok(AudioFormat::Aac.into()),
+            "aif" | "aiff" => Ok(AudioFormat::XAiff.into()),
+            "ogg" | "oga" | "spx" => Ok(AudioFormat::Ogg.into()),
+            "mp3" | "m2a" | "m3a" | "mp2" | "mp2a" | "mpga" => Ok(AudioFormat::Mpeg.into()),
+            "opus" => Ok(AudioFormat::Opus.into()),
+            "wav" | "wave" => Ok(AudioFormat::Wav.into()),
+            "flac" => Ok(AudioFormat::Flac.into()),
+            "m4a" => Ok(AudioFormat::XM4a.into()),
 
             "webm" => {
                 if prefer_video {
-                    Ok(Self::Video(WEBM))
+                    Ok(VideoFormat::Webm.into())
                 } else {
-                    Ok(Self::Audio(WEBM))
+                    Ok(AudioFormat::Webm.into())
                 }
             }
             "mp4" => {
                 if prefer_video {
-                    Ok(Self::Video(MP4))
+                    Ok(VideoFormat::Mp4.into())
                 } else {
-                    Ok(Self::Audio(MP4))
+                    Ok(AudioFormat::Mp4.into())
                 }
             }
 
-            "avi" => Ok(Self::Video(X_MSVIDEO)),
-            "mkv" => Ok(Self::Video(X_MATROSKA)),
-            "mov" | "qt" => Ok(Self::Video(QUICKTIME)),
-            "wmv" => Ok(Self::Video(X_MS_WMV)),
-            "flv" => Ok(Self::Video(X_FLV)),
-            "mpg" | "mpeg" => Ok(Self::Video(MPEG)),
-            "3gp" => Ok(Self::Video(THREEGPP)),
+            "avi" => Ok(VideoFormat::XMsVideo.into()),
+            "mkv" => Ok(VideoFormat::XMatroska.into()),
+            "mov" | "qt" => Ok(VideoFormat::Quicktime.into()),
+            "wmv" => Ok(VideoFormat::XMsWmv.into()),
+            "flv" => Ok(VideoFormat::XFlv.into()),
+            "mpg" | "mpeg" => Ok(VideoFormat::Mpeg.into()),
+            "3gp" => Ok(VideoFormat::ThreeGpp.into()),
 
             _ => Err(Error::FileExtensionNotSupported.into()),
         }
