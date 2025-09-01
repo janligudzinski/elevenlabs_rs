@@ -2,7 +2,7 @@
 use super::*;
 use crate::endpoints::admin::pronunciation::GetDictionariesResponse;
 use crate::endpoints::ElevenLabsEndpoint;
-use crate::shared::{DictionaryLocator, VoiceSettings, query_params::OutputFormat};
+use crate::shared::{query_params::OutputFormat, DictionaryLocator, VoiceSettings};
 use async_stream::try_stream;
 use base64::{engine::general_purpose, Engine};
 use futures_util::{Stream, StreamExt};
