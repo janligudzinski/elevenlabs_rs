@@ -435,7 +435,7 @@ impl<'a> Iterator for Timestamps<'a> {
 }
 
 impl Alignment {
-    pub fn iter(&self) -> Timestamps {
+    pub fn iter(&'_ self) -> Timestamps<'_> {
         Timestamps::new(self)
     }
 }
@@ -555,6 +555,7 @@ pub mod ws {
     use super::*;
     use tokio_tungstenite::tungstenite::Message;
     use crate::OutputFormat;
+    use tokio_tungstenite::tungstenite::Message;
 
     const WS_BASE_URL: &str = "wss://api.elevenlabs.io";
     const WS_PATH: &str = "/v1/text-to-speech/:voice_id/stream-input";
