@@ -553,7 +553,6 @@ pub mod ws {
     //! Websocket Text to Speech endpoints
 
     use super::*;
-    use tokio_tungstenite::tungstenite::Message;
     use crate::OutputFormat;
     use tokio_tungstenite::tungstenite::Message;
 
