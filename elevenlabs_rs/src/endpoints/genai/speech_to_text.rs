@@ -78,6 +78,17 @@ pub struct CreateTranscriptQuery {
     params: QueryValues,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub enum CreateTranscriptContent {
+    FilePath(String),
+    FileContent(Vec<u8>, TranscriptFileType),
+}
+impl Default for CreateTranscriptContent {
+    fn default() -> Self {
+        CreateTranscriptContent::FilePath(Default::default())
+    }
+}
+
 impl CreateTranscriptQuery {
     /// When enable_logging is set to false zero retention mode will be used for the request.
     /// This will mean history features are unavailable for this request, including request stitching.
@@ -91,7 +102,7 @@ impl CreateTranscriptQuery {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct CreateTranscriptBody {
     model_id: String,
-    file: String,
+    file: CreateTranscriptContent,
     language_code: Option<String>,
     tag_audio_events: Option<bool>,
     num_speakers: Option<u32>,
@@ -219,10 +230,23 @@ impl CreateTranscriptBody {
     pub fn new(model_id: impl Into<String>, file: impl Into<String>) -> Self {
         Self {
             model_id: model_id.into(),
-            file: file.into(),
+            file: CreateTranscriptContent::FilePath(file.into()),
             ..Default::default()
         }
     }
+
+    pub fn new_with_content(
+        model_id: impl Into<String>,
+        content: Vec<u8>,
+        file_type: TranscriptFileType,
+    ) -> Self {
+        Self {
+            model_id: model_id.into(),
+            file: CreateTranscriptContent::FileContent(content, file_type),
+            ..Default::default()
+        }
+    }
+
     pub fn with_language_code(mut self, language_code: impl Into<String>) -> Self {
         self.language_code = Some(language_code.into());
         self
@@ -350,27 +374,37 @@ impl TryFrom<CreateTranscriptBody> for RequestBody {
     type Error = Box<dyn std::error::Error + Send + Sync>;
 
     fn try_from(body: CreateTranscriptBody) -> Result<Self> {
-        let path = std::path::Path::new(&body.file);
+        let (filename, mime, content) = match body.file {
+            CreateTranscriptContent::FilePath(path_str) => {
+                let path = std::path::Path::new(&path_str);
 
-        let filename = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .ok_or(Error::PathNotValidUTF8)?;
+                let filename = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .ok_or(Error::PathNotValidUTF8)?;
 
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .ok_or(Error::FileExtensionNotFound)?;
+                let ext = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .ok_or(Error::FileExtensionNotFound)?;
 
-        let is_preference = body.prefer_video.unwrap_or_default();
+                let is_preference = body.prefer_video.unwrap_or_default();
 
-        let file_type = TranscriptFileType::from_extension(ext, is_preference)?;
+                let file_type = TranscriptFileType::from_extension(ext, is_preference)?;
 
-        let content = std::fs::read(path)?;
+                let content = std::fs::read(path)?;
 
-        let part = Part::bytes(content)
-            .file_name(filename.to_string())
-            .mime_str(&file_type.mime_type())?;
+                (filename.to_string(), file_type.mime_type(), content)
+            }
+            CreateTranscriptContent::FileContent(content, file_type) => {
+                let mime = file_type.mime_type();
+                let ext = mime.split('/').nth(1).unwrap_or("bin");
+                let filename = format!("upload.{}", ext);
+                (filename, mime, content)
+            }
+        };
+
+        let part = Part::bytes(content).file_name(filename).mime_str(&mime)?;
 
         let mut form = Form::new();
         form = form.text("model_id", body.model_id);

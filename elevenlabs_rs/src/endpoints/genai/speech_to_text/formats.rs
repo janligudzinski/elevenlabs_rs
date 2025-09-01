@@ -1,13 +1,15 @@
+use serde::Serialize;
+
 use crate::error::Error;
 use crate::Result;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub enum TranscriptFileType {
     Audio(AudioFormat),
     Video(VideoFormat),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub enum AudioFormat {
     Aac,
     Aiff,
@@ -43,7 +45,7 @@ impl Into<TranscriptFileType> for AudioFormat {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub enum VideoFormat {
     Mp4,
     Mpeg,
