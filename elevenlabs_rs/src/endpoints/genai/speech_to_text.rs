@@ -323,6 +323,10 @@ impl ElevenLabsEndpoint for CreateTranscript {
     }
 
     async fn response_body(self, resp: Response) -> Result<Self::ResponseBody> {
+        let status = resp.status();
+        if status.as_u16() == 422 {
+            log::error!("422 Unprocessable Entity response from ElevenLabs")
+        }
         Ok(resp.json().await?)
     }
 }
